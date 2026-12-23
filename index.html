@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>HustleGram</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#09101b; --panel:#0e1726; --surface:#142035; --surface-2:#1c2d4a; --line:#243552;
+    --fg:#f3f7ff; --muted:#8fa3c2; --blue:#0066ff; --cyan:#00c6ff; --green:#22c55e; --red:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px}
+  .app{display:flex;flex-direction:column;height:100vh;max-width:1020px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .topbar{min-height:58px;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .tab{border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:7px 12px;border-radius:9px;font-weight:700;cursor:pointer;font-family:inherit;font-size:12.5px}
+  .tab.active{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff;border:0}
+  .banner{background:rgba(0,198,255,.12);border-bottom:1px solid var(--line);padding:8px 16px;font-size:12.5px;color:var(--cyan);display:flex;justify-content:space-between;gap:10px}
+  .body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .panel{display:none;flex-direction:column;gap:12px}
+  .panel.active{display:flex}
+
+  .auth-box{max-width:430px;margin:28px auto;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+  .auth-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--line)}
+  .auth-mode button{border:0;background:transparent;color:var(--muted);padding:8px;border-radius:8px;font-weight:700;cursor:pointer;font-family:inherit}
+  .auth-mode button.active{background:var(--surface-2);color:#fff}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.05em}
+  .field input,.field textarea,.field select{background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:10px 12px;border-radius:10px;font-family:inherit;font-size:13.5px;width:100%}
+  .status-msg{font-size:12.5px;color:var(--cyan);min-height:18px}
+  .err-msg{font-size:12.5px;color:#fca5a5;min-height:18px}
+
+  .msg{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:6px}
+  .msg-head{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#fff;overflow:hidden;flex-shrink:0}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .msg img.photo{max-width:260px;border-radius:9px;border:1px solid var(--line)}
+
+  .composer{background:var(--panel);border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:center}
+  .composer input{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--fg);padding:10px 12px;border-radius:10px;font-family:inherit}
+  .btn{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);padding:9px 13px;border-radius:10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:12.5px}
+  .btn.primary{background:linear-gradient(135deg,var(--blue),var(--cyan));border:0;color:#fff}
+  .btn.danger{background:rgba(239,68,68,.16);border-color:var(--red);color:#fca5a5}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .profile-preview{display:flex;align-items:center;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .av-lg{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;color:#fff;overflow:hidden;flex-shrink:0}
+  .av-lg img{width:100%;height:100%;object-fit:cover}
+  .mp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .mp-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .mp-body{padding:10px;display:flex;flex-direction:column;gap:4px}
+  .color-row{display:flex;gap:8px;flex-wrap:wrap}
+  .swatch{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+  .swatch.active{border-color:#fff;transform:scale(1.08)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo">HG</div> HustleGram</div>
+    <div class="tabs" id="navTabs" style="display:none">
+      <button class="tab active" id="tabChat" onclick="switchTab('chat')">Chat</button>
+      <button class="tab" id="tabMarket" onclick="switchTab('market')">Marketplace</button>
+      <button class="tab" id="tabActivities" onclick="switchTab('activities')">Activities</button>
+      <button class="tab" id="tabProfile" onclick="switchTab('profile')">Profile</button>
+      <button class="btn danger" onclick="signOut()">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="banner" id="pinnedBanner">Welcome to HustleGram!</div>
+
+  <div class="body">
+    <!-- SMART AUTH (SIGN UP + SIGN IN WITH REAL-TIME GMAIL OTP) -->
+    <div class="auth-box" id="authBox">
+      <h3 style="margin:0">HustleGram Account</h3>
+      <div class="auth-mode">
+        <button type="button" class="active" id="modeSignupBtn" onclick="setAuthMode('signup')">Sign Up</button>
+        <button type="button" id="modeSigninBtn" onclick="setAuthMode('signin')">Sign In</button>
+      </div>
+
+      <div id="signupFields" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field"><label>Display Name</label><input id="authName" placeholder="Your name" /></div>
+        <div class="field"><label>Handle (without @)</label><input id="authHandle" placeholder="yourhandle" /></div>
+      </div>
+
+      <div class="field">
+        <label>Gmail / Email Address</label>
+        <input id="authEmail" type="email" placeholder="you@gmail.com" autocomplete="email" />
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" type="button" onclick="sendOtpCode()">Send Verification Code</button>
+      </div>
+
+      <div id="otpStep" style="display:none;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="field">
+          <label>6-Digit Code from Gmail</label>
+          <input id="authOtp" inputmode="numeric" maxlength="8" placeholder="123456" />
+        </div>
+        <button class="btn primary" type="button" onclick="verifyOtpCode()">Verify &amp; Continue</button>
+      </div>
+
+      <div class="status-msg" id="authStatus"></div>
+      <div class="err-msg" id="authErr"></div>
+    </div>
+
+    <!-- CHAT -->
+    <section class="panel" id="panel-chat">
+      <div id="chatFeed" style="display:flex;flex-direction:column;gap:10px"></div>
+    </section>
+
+    <!-- MARKETPLACE -->
+    <section class="panel" id="panel-market">
+      <div class="card" id="mpPostCard">
+        <b>Post a Listing</b>
+        <div id="mpLockNote" style="font-size:12px;color:var(--muted)"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" id="mpUnlockRow">
+          <input id="mpPassInput" type="password" placeholder="Marketplace password" style="flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:9px 11px;border-radius:9px" />
+          <button class="btn" onclick="unlockMarketplace()">Unlock Posting</button>
+        </div>
+        <div id="mpForm" style="display:none;flex-direction:column;gap:8px">
+          <input id="mpTitle" placeholder="Item title" style="background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:9px 11px;border-radius:9px" />
+          <input id="mpPrice" placeholder="Price (e.g. $45)" style="background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:9px 11px;border-radius:9px" />
+          <textarea id="mpDesc" placeholder="Description" style="background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:9px 11px;border-radius:9px"></textarea>
+          <button class="btn primary" onclick="postListing()">Publish Listing</button>
+        </div>
+      </div>
+      <div class="mp-grid" id="marketFeed"></div>
+    </section>
+
+    <!-- ACTIVITIES -->
+    <section class="panel" id="panel-activities">
+      <div id="activitiesFeed" style="display:flex;flex-direction:column;gap:10px"></div>
+    </section>
+
+    <!-- PERSONAL PROFILE EDITOR -->
+    <section class="panel" id="panel-profile">
+      <div class="card">
+        <div class="profile-preview">
+          <div class="av-lg" id="profPreviewAv">HG</div>
+          <div>
+            <div style="font-size:17px;font-weight:800" id="profPreviewName">Member</div>
+            <div style="color:var(--cyan)" id="profPreviewHandle">@handle</div>
+            <div style="font-size:12px;color:var(--muted)" id="profPreviewEmail">email@gmail.com</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field"><label>Display Name</label><input id="profName" /></div>
+          <div class="field"><label>Handle (without @)</label><input id="profHandle" /></div>
+          <div class="field"><label>Location</label><input id="profLocation" placeholder="City, Country" /></div>
+          <div class="field"><label>Profile Photo Upload</label><input id="profPhotoFile" type="file" accept="image/*" onchange="handleAvatarFile(event)" /></div>
+        </div>
+
+        <div class="field"><label>Bio</label><textarea id="profBio" placeholder="Tell the group what you build or sell..."></textarea></div>
+
+        <div class="field">
+          <label>Avatar Fallback Color</label>
+          <div class="color-row" id="colorSwatches"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" onclick="saveProfile()">Save Profile</button>
+          <button class="btn" onclick="clearAvatarPhoto()">Remove Photo</button>
+        </div>
+        <div class="status-msg" id="profStatus"></div>
+      </div>
+    </section>
+  </div>
+
+  <form class="composer" id="chatComposer" onsubmit="sendMessage(event)" style="display:none">
+    <input id="msgInput" placeholder="Message the group..." autocomplete="off" />
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://ifvctospqpqkykgebfca.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_NCQ2_qCG298XNb3SYYWACQ_hjkKvby0';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const COLORS = ['#0066ff','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+  let authMode = 'signup';
+  let pendingEmail = '';
+  let me = null;
+  let avatarDraftUrl = '';
+  let selectedColor = '#0066ff';
+  let settings = { is_locked:false, pinned_notice:'Welcome to HustleGram!', slow_mode_sec:0, marketplace_enabled:true, marketplace_locked:true, marketplace_password:'Emma@#$' };
+  let mpUnlockedSession = false;
+  let lastSentAt = 0;
+
+  function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+  function initials(n){return (n||'HG').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();}
+
+  function setAuthMode(mode){
+    authMode = mode;
+    document.getElementById('modeSignupBtn').classList.toggle('active', mode==='signup');
+    document.getElementById('modeSigninBtn').classList.toggle('active', mode==='signin');
+    document.getElementById('signupFields').style.display = mode==='signup' ? 'flex' : 'none';
+    document.getElementById('authErr').textContent = '';
+    document.getElementById('authStatus').textContent = '';
+  }
+
+  async function sendOtpCode(){
+    const email = document.getElementById('authEmail').value.trim().toLowerCase();
+    const name = document.getElementById('authName').value.trim();
+    const handle = document.getElementById('authHandle').value.trim().replace(/^@+/,'').toLowerCase();
+    document.getElementById('authErr').textContent = '';
+    document.getElementById('authStatus').textContent = '';
+
+    if (!email || !email.includes('@')){ document.getElementById('authErr').textContent = 'Enter a valid Gmail/email address.'; return; }
+
+    if (authMode === 'signup') {
+      if (!name || !handle){ document.getElementById('authErr').textContent = 'Enter display name and handle to sign up.'; return; }
+      const { data: existing } = await sb.from('hg_users').select('id').or(`email.eq.${email},handle.eq.${handle}`).maybeSingle();
+      if (existing){ document.getElementById('authErr').textContent = 'That email or handle is already registered. Switch to Sign In.'; return; }
+    } else {
+      const { data: member } = await sb.from('hg_users').select('id').eq('email', email).maybeSingle();
+      if (!member){ document.getElementById('authErr').textContent = 'No account found with that email. Switch to Sign Up.'; return; }
+    }
+
+    const { error } = await sb.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true }
+    });
+    if (error){ document.getElementById('authErr').textContent = error.message; return; }
+
+    pendingEmail = email;
+    document.getElementById('otpStep').style.display = 'flex';
+    document.getElementById('authStatus').textContent = 'Verification code sent to ' + email + '. Check Inbox / Spam.';
+  }
+
+  async function verifyOtpCode(){
+    const token = document.getElementById('authOtp').value.trim();
+    document.getElementById('authErr').textContent = '';
+    if (!pendingEmail || !token){ document.getElementById('authErr').textContent = 'Enter the verification code from Gmail.'; return; }
+
+    const { data, error } = await sb.auth.verifyOtp({
+      email: pendingEmail,
+      token,
+      type: 'email'
+    });
+    if (error){ document.getElementById('authErr').textContent = error.message; return; }
+
+    const authUser = data.user;
+    const name = document.getElementById('authName').value.trim();
+    const handle = document.getElementById('authHandle').value.trim().replace(/^@+/,'').toLowerCase();
+
+    let { data: profile } = await sb.from('hg_users').select('*').eq('email', pendingEmail).maybeSingle();
+
+    if (!profile) {
+      if (authMode !== 'signup' || !name || !handle) {
+        document.getElementById('authErr').textContent = 'Complete your display name and handle first.';
+        return;
+      }
+      const inserted = await sb.from('hg_users').insert({
+        auth_user_id: authUser?.id || null,
+        email: pendingEmail,
+        display_name: name,
+        handle,
+        avatar_color: '#0066ff'
+      }).select().single();
+      if (inserted.error){ document.getElementById('authErr').textContent = inserted.error.message; return; }
+      profile = inserted.data;
+      await sb.from('hg_audit_logs').insert({
+        action: 'SIGNUP',
+        target: '@' + handle,
+        detail: `New member: ${name} (${pendingEmail})`
+      });
+    } else if (authUser?.id && !profile.auth_user_id) {
+      await sb.from('hg_users').update({ auth_user_id: authUser.id }).eq('id', profile.id);
+    }
+
+    me = profile;
+    await bootAuthenticated();
+  }
+
+  async function signOut(){
+    await sb.auth.signOut();
+    me = null;
+    document.getElementById('navTabs').style.display = 'none';
+    document.getElementById('chatComposer').style.display = 'none';
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('authBox').style.display = 'flex';
+  }
+
+  function renderColorSwatches(){
+    const el = document.getElementById('colorSwatches');
+    el.innerHTML = COLORS.map(c => `<button type="button" class="swatch ${c===selectedColor?'active':''}" style="background:${c}" onclick="pickColor('${c}')"></button>`).join('');
+  }
+  function pickColor(c){ selectedColor = c; renderColorSwatches(); renderProfilePreview(); }
+
+  function handleAvatarFile(e){
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 900000){ alert('Choose an image under 900 KB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { avatarDraftUrl = String(reader.result||''); renderProfilePreview(); };
+    reader.readAsDataURL(file);
+  }
+  function clearAvatarPhoto(){ avatarDraftUrl = ''; document.getElementById('profPhotoFile').value = ''; renderProfilePreview(); }
+
+  function renderProfilePreview(){
+    const name = document.getElementById('profName').value.trim() || me?.display_name || 'Member';
+    const handle = (document.getElementById('profHandle').value.trim() || me?.handle || 'handle').replace(/^@+/,'');
+    const av = document.getElementById('profPreviewAv');
+    av.style.background = selectedColor;
+    av.innerHTML = avatarDraftUrl ? `<img src="${esc(avatarDraftUrl)}" />` : esc(initials(name));
+    document.getElementById('profPreviewName').textContent = name;
+    document.getElementById('profPreviewHandle').textContent = '@' + handle;
+    document.getElementById('profPreviewEmail').textContent = me?.email || '';
+  }
+
+  function fillProfileForm(){
+    if (!me) return;
+    selectedColor = me.avatar_color || '#0066ff';
+    avatarDraftUrl = me.avatar_url || '';
+    document.getElementById('profName').value = me.display_name || '';
+    document.getElementById('profHandle').value = me.handle || '';
+    document.getElementById('profLocation').value = me.location || '';
+    document.getElementById('profBio').value = me.bio || '';
+    renderColorSwatches();
+    renderProfilePreview();
+  }
+
+  async function saveProfile(){
+    if (!me) return;
+    const display_name = document.getElementById('profName').value.trim();
+    const handle = document.getElementById('profHandle').value.trim().replace(/^@+/,'').toLowerCase();
+    const location = document.getElementById('profLocation').value.trim();
+    const bio = document.getElementById('profBio').value.trim();
+    if (!display_name || !handle){ alert('Display name and handle are required.'); return; }
+
+    const { data, error } = await sb.from('hg_users').update({
+      display_name, handle, location, bio,
+      avatar_url: avatarDraftUrl || null,
+      avatar_color: selectedColor,
+      updated_at: new Date().toISOString()
+    }).eq('id', me.id).select().single();
+
+    if (error){ alert(error.message); return; }
+    me = data;
+    fillProfileForm();
+    document.getElementById('profStatus').textContent = 'Profile saved.';
+    loadMessages();
+  }
+
+  function switchTab(t){
+    if (t === 'market' && settings.marketplace_enabled === false) {
+      alert('Marketplace is currently paused by Admin.');
+      return;
+    }
+    ['chat','market','activities','profile'].forEach(k=>{
+      document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active', k===t);
+      document.getElementById('panel-'+k).classList.toggle('active', k===t);
+    });
+    document.getElementById('chatComposer').style.display = (t==='chat' && me) ? 'flex' : 'none';
+    if (t === 'profile') fillProfileForm();
+  }
+
+  async function loadSettings(){
+    const { data } = await sb.from('hg_settings').select('*').eq('id', 1).maybeSingle();
+    if (data) settings = { ...settings, ...data };
+    document.getElementById('pinnedBanner').textContent = settings.pinned_notice || 'Welcome to HustleGram!';
+    document.getElementById('tabMarket').style.display = settings.marketplace_enabled === false ? 'none' : '';
+    const canPostMp = !settings.marketplace_locked || mpUnlockedSession || me?.mp_approved || me?.is_admin;
+    document.getElementById('mpUnlockRow').style.display = canPostMp ? 'none' : 'flex';
+    document.getElementById('mpForm').style.display = canPostMp ? 'flex' : 'none';
+    document.getElementById('mpLockNote').textContent = canPostMp ? 'You can post listings.' : 'Enter the Marketplace password to post.';
+  }
+
+  function unlockMarketplace(){
+    const val = document.getElementById('mpPassInput').value.trim();
+    if (val === (settings.marketplace_password || 'Emma@#$')) { mpUnlockedSession = true; loadSettings(); }
+    else alert('Incorrect Marketplace password.');
+  }
+
+  async function loadMessages(){
+    const [{ data: msgs }, { data: users }] = await Promise.all([
+      sb.from('hg_messages').select('*').order('created_at', { ascending:true }).limit(150),
+      sb.from('hg_users').select('id,display_name,handle,avatar_url,avatar_color')
+    ]);
+    const map = new Map((users||[]).map(u=>[u.id, u]));
+    document.getElementById('chatFeed').innerHTML = (msgs||[]).map(m=>{
+      const u = map.get(m.user_id);
+      const name = u?.display_name || m.display_name;
+      const handle = u?.handle || m.handle;
+      const avHtml = u?.avatar_url ? `<img src="${esc(u.avatar_url)}" />` : esc(initials(name));
+      const avBg = u?.avatar_color || '#0066ff';
+      return `
+      <div class="msg">
+        <div class="msg-head">
+          <div class="av" style="background:${esc(avBg)}">${avHtml}</div>
+          <b>${esc(name)}</b> <span>@${esc(handle)} · ${new Date(m.created_at).toLocaleTimeString()}</span>
+        </div>
+        ${m.content?`<div>${esc(m.content)}</div>`:''}
+        ${m.photo_data?`<img class="photo" src="${esc(m.photo_data)}" />`:''}
+      </div>`;
+    }).join('');
+  }
+
+  async function sendMessage(e){
+    e.preventDefault();
+    if (!me) return;
+    const { data: fresh } = await sb.from('hg_users').select('*').eq('id', me.id).maybeSingle();
+    if (fresh) me = fresh;
+    if (me.is_banned){ alert('You are banned from posting.'); return; }
+    if (me.is_muted){ alert('You are muted by Admin.'); return; }
+    if (settings.is_locked && !me.is_admin){ alert('Group chat is currently locked.'); return; }
+    const slow = (settings.slow_mode_sec || 0) * 1000;
+    if (slow && Date.now() - lastSentAt < slow){ alert('Slow mode active.'); return; }
+    const inp = document.getElementById('msgInput');
+    const text = inp.value.trim();
+    if (!text) return;
+    const { error } = await sb.from('hg_messages').insert({ user_id:me.id, display_name:me.display_name, handle:me.handle, kind:'chat', content:text });
+    if (error){ alert(error.message); return; }
+    lastSentAt = Date.now();
+    inp.value = '';
+    loadMessages();
+  }
+
+  async function postListing(){
+    if (!me) return;
+    const { data: fresh } = await sb.from('hg_users').select('*').eq('id', me.id).maybeSingle();
+    if (fresh) me = fresh;
+    if (me.is_banned){ alert('You are banned from posting.'); return; }
+    const title = document.getElementById('mpTitle').value.trim();
+    const price = document.getElementById('mpPrice').value.trim();
+    const description = document.getElementById('mpDesc').value.trim();
+    if (!title || !price) return;
+    const { error } = await sb.from('hg_marketplace').insert({ seller_id:me.id, seller_name:me.display_name, seller_handle:me.handle, title, price, description });
+    if (error){ alert(error.message); return; }
+    document.getElementById('mpTitle').value=''; document.getElementById('mpPrice').value=''; document.getElementById('mpDesc').value='';
+    loadMarket();
+  }
+
+  async function loadMarket(){
+    const { data } = await sb.from('hg_marketplace').select('*').order('created_at', { ascending:false }).limit(100);
+    document.getElementById('marketFeed').innerHTML = (data||[]).map(it=>`
+      <div class="mp-card">
+        <div class="mp-body">
+          <div style="font-weight:800;color:var(--cyan)">${esc(it.price)}</div>
+          <b>${esc(it.title)}</b>
+          <div style="font-size:12px;color:var(--muted)">@${esc(it.seller_handle)}</div>
+          <div style="font-size:12.5px">${esc(it.description||'')}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  async function loadActivities(){
+    const { data } = await sb.from('hg_activities').select('*').order('created_at', { ascending:false }).limit(50);
+    document.getElementById('activitiesFeed').innerHTML = (data||[]).map(a=>`
+      <div class="card">
+        <b>${esc(a.title)}</b>
+        <div style="white-space:pre-wrap">${esc(a.body)}</div>
+        <div style="font-size:11.5px;color:var(--muted)">${new Date(a.created_at).toLocaleString()}</div>
+      </div>`).join('');
+  }
+
+  async function bootAuthenticated(){
+    document.getElementById('authBox').style.display = 'none';
+    document.getElementById('navTabs').style.display = 'flex';
+    fillProfileForm();
+    await loadSettings();
+    switchTab('chat');
+    await Promise.all([loadMessages(), loadMarket(), loadActivities()]);
+  }
+
+  async function init(){
+    await loadSettings();
+    const { data: { session } } = await sb.auth.getSession();
+    if (session?.user?.email) {
+      const { data: profile } = await sb.from('hg_users').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
+      if (profile) { me = profile; await bootAuthenticated(); return; }
+    }
+    document.getElementById('authBox').style.display = 'flex';
+  }
+
+  sb.channel('hg-site-live-v2')
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_messages' }, () => me && loadMessages())
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_users' }, () => me && loadMessages())
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_settings' }, () => loadSettings())
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_marketplace' }, () => me && loadMarket())
+    .on('postgres_changes', { event:'*', schema:'public', table:'hg_activities' }, () => me && loadActivities())
+    .subscribe();
+
+  init();
+</script>
+</body>
+</html>
